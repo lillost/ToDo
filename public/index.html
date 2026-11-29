@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cadence Checklist</title>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one calm column. Toolbar on top, grouped lists of rows below. A row is either
+   actionable (due) or muted (waiting for its next scheduled time). */
+:root {
+  --bg: #F2F5F4;
+  --surface: #FFFFFF;
+  --ink: #14201D;
+  --muted: #586763;
+  --line: #D6DFDC;
+  --accent: #0E6B61;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DDF0EC;
+  --warn: #9A4A06;
+  --warn-soft: #FBEBD5;
+  --skip: #475569;
+  --skip-soft: #E6EAF0;
+  --danger: #B3261E;
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1514; --surface: #172120; --ink: #E5EEEB; --muted: #9BADA8; --line: #2A3835;
+    --accent: #5CCABB; --accent-ink: #06201C; --accent-soft: #17332F;
+    --warn: #F0B26B; --warn-soft: #3A2A14; --skip: #A8B4C4; --skip-soft: #232C38; --danger: #F2867F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1514; --surface: #172120; --ink: #E5EEEB; --muted: #9BADA8; --line: #2A3835;
+  --accent: #5CCABB; --accent-ink: #06201C; --accent-soft: #17332F;
+  --warn: #F0B26B; --warn-soft: #3A2A14; --skip: #A8B4C4; --skip-soft: #232C38; --danger: #F2867F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-direction: column; gap: 6px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.today { margin: 0; font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+
+.summary { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 0.9rem; color: var(--muted); }
+.summary strong { font-family: var(--font-mono); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.seg { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg-label { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.seg-buttons { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg-buttons button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; color: var(--muted); }
+.seg-buttons button + button { border-left: 1px solid var(--line); }
+.seg-buttons button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.spacer { flex: 1 1 0; }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn.small { padding: 5px 10px; font-size: 0.86rem; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.panel h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 14px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.field input, .field select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.field input:focus, .field select:focus { border-color: var(--accent); }
+.hint { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.form-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.error { color: var(--danger); font-size: 0.88rem; margin: 0; }
+@media (max-width: 520px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.notice { margin: 0; padding: 9px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 0.88rem; }
+.notice:empty { display: none; }
+
+.groups { display: flex; flex-direction: column; gap: 22px; }
+.group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; }
+.group-head h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
+.group-head .count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.group-head .due-pill { font-size: 0.78rem; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 14px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row.waiting .name { color: var(--muted); }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; font-size: 0.84rem; color: var(--muted); }
+.chip { padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); font-size: 0.78rem; color: var(--muted); }
+.chip.example { border-style: dashed; }
+.when { font-family: var(--font-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.when.due { color: var(--warn); }
+.status { font-size: 0.78rem; font-weight: 500; padding: 1px 8px; border-radius: 99px; }
+.status.done { background: var(--accent-soft); color: var(--accent); }
+.status.skipped { background: var(--skip-soft); color: var(--skip); }
+.status.scheduled, .status.ended { background: var(--skip-soft); color: var(--skip); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+@media (max-width: 560px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .actions { justify-content: flex-start; }
+}
+
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 28px 18px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.empty p { margin: 0; max-width: 46ch; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 0.9rem; max-width: calc(100% - 32px); z-index: 20; }
+.toast[hidden] { display: none; }
+.notify-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: -8px; }
+.notify-row[hidden], .alert[hidden] { display: none; }
+.notify-row .hint { margin: 0; max-width: 70ch; }
+.alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: border-color 0.12s, filter 0.12s; } }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>Cadence</h1>
+      <p class="today" id="today"></p>
+    </div>
+    <p class="lede">Each activity comes due once per interval. Mark it done or skip it and it stays out of sight until its next scheduled time. Missed intervals never pile up.</p>
+  </header>
+
+  <div class="summary" id="summary" aria-live="polite"></div>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Group activities by">
+      <span class="seg-label">Group by</span>
+      <div class="seg-buttons">
+        <button type="button" data-group="due" aria-pressed="true">Next due</button>
+        <button type="button" data-group="tag" aria-pressed="false">Tag</button>
+        <button type="button" data-group="interval" aria-pressed="false">Interval</button>
+      </div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="show-waiting"> <span id="show-waiting-label">Show waiting items</span></label>
+    <label class="toggle"><input type="checkbox" id="notify-on"> <span>Notify me when due</span></label>
+    <span class="spacer"></span>
+    <button type="button" class="btn primary" id="add-toggle" aria-expanded="false" aria-controls="add-panel">Add activity</button>
+  </div>
+
+  <div class="notify-row" id="notify-row" hidden>
+    <p class="hint" id="notify-hint"></p>
+  </div>
+
+  <section class="panel" id="add-panel" hidden aria-label="New activity">
+    <h2>New activity</h2>
+    <form id="add-form" class="form-grid" novalidate>
+      <div class="field full">
+        <label for="f-name">Activity</label>
+        <input id="f-name" name="name" type="text" maxlength="120" autocomplete="off" placeholder="Rotate the freezer stock">
+      </div>
+      <div class="field">
+        <label for="f-start">Date to start</label>
+        <input id="f-start" name="start" type="datetime-local">
+      </div>
+      <div class="field">
+        <label for="f-end">Date to end (optional)</label>
+        <input id="f-end" name="end" type="date">
+      </div>
+      <div class="field">
+        <label for="f-tag">Tag</label>
+        <input id="f-tag" name="tag" type="text" maxlength="40" list="tag-list" autocomplete="off" placeholder="Home">
+        <datalist id="tag-list"></datalist>
+      </div>
+      <div class="field">
+        <label for="f-interval">Interval</label>
+        <select id="f-interval" name="interval">
+          <option value="hourly">Hourly</option>
+          <option value="daily" selected>Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      <p class="hint full field">The start time also sets the time of day each repeat comes due. Monthly and longer intervals keep the start day, shortened to the last day of shorter months.</p>
+      <div class="form-actions">
+        <button type="submit" class="btn primary">Add to checklist</button>
+        <button type="button" class="btn ghost" id="add-cancel">Cancel</button>
+        <p class="error" id="form-error" role="alert"></p>
+      </div>
+    </form>
+  </section>
+
+  <div class="alert" id="alert" role="alert" hidden>
+    <span id="alert-text"></span>
+    <button type="button" class="btn small" id="alert-dismiss">Dismiss</button>
+  </div>
+  <p class="notice" id="notice" role="status"></p>
+  <div class="groups" id="list"></div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// <logic>
+const STEP = { hourly: 1, daily: 1, weekly: 1, monthly: 1, quarterly: 3, yearly: 12 };
+const INTERVAL_ORDER = ['hourly', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
+const INTERVAL_LABEL = { hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+const HOUR = 3600000, DAY = 86400000;
+
+function addMonths(startMs, n) {
+  const s = new Date(startMs);
+  const day = s.getDate();
+  const t = new Date(s.getFullYear(), s.getMonth() + n, 1, s.getHours(), s.getMinutes(), s.getSeconds(), 0);
+  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  t.setDate(Math.min(day, last));
+  return t.getTime();
+}
+// The k-th scheduled time of an activity (k = 0 is the start itself).
+function occ(it, k) {
+  const s = it.start;
+  if (it.interval === 'hourly') return s + k * HOUR;
+  if (it.interval === 'daily') { const d = new Date(s); d.setDate(d.getDate() + k); return d.getTime(); }
+  if (it.interval === 'weekly') { const d = new Date(s); d.setDate(d.getDate() + 7 * k); return d.getTime(); }
+  return addMonths(s, k * STEP[it.interval]);
+}
+// Index of the latest scheduled time at or before t, or -1 if the activity has not started.
+function latestIndex(it, t) {
+  if (t < it.start) return -1;
+  let k;
+  if (it.interval === 'hourly') k = Math.floor((t - it.start) / HOUR);
+  else if (it.interval === 'daily') k = Math.floor((t - it.start) / DAY);
+  else if (it.interval === 'weekly') k = Math.floor((t - it.start) / (7 * DAY));
+  else {
+    const a = new Date(it.start), b = new Date(t);
+    const m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+    k = Math.floor(m / STEP[it.interval]);
+  }
+  k = Math.max(k, 0);
+  while (occ(it, k + 1) <= t) k++;
+  while (k > 0 && occ(it, k) > t) k--;
+  return k;
+}
+function endOf(it) {
+  if (!it.end) return Infinity;
+  const p = String(it.end).split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2], 23, 59, 59, 999).getTime();
+}
+// What an activity looks like at time `now`.
+// Only the latest scheduled time counts: earlier ones that went unhandled are dropped, not stacked.
+function status(it, now) {
+  const endMs = endOf(it);
+  if (now > endMs) return { state: 'ended', cur: null, next: null, sort: Infinity };
+  if (now < it.start) return { state: 'scheduled', cur: null, next: it.start, sort: it.start };
+  const k = latestIndex(it, now);
+  const cur = occ(it, k);
+  let next = occ(it, k + 1);
+  if (next > endMs) next = null;
+  if (it.handled !== cur) return { state: 'due', cur, next, sort: cur };
+  return { state: it.handledAction === 'skipped' ? 'skipped' : 'done', cur, next, sort: next === null ? Infinity : next };
+}
+function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function dayDiff(ms, now) { return Math.round((startOfDay(ms) - startOfDay(now)) / DAY); }
+const BUCKETS = ['Due now', 'Later today', 'Tomorrow', 'Next 7 days', 'Within a month', 'Later', 'Ended'];
+function bucketOf(st, now) {
+  if (st.state === 'due') return 0;
+  if (st.state === 'ended' || st.sort === Infinity) return 6;
+  const d = dayDiff(st.sort, now);
+  if (d <= 0) return 1;
+  if (d === 1) return 2;
+  if (d <= 6) return 3;
+  if (d <= 31) return 4;
+  return 5;
+}
+function cmpRows(a, b) {
+  const ad = a.st.state === 'due' ? 0 : 1, bd = b.st.state === 'due' ? 0 : 1;
+  if (ad !== bd) return ad - bd;
+  if (a.st.sort !== b.st.sort) return a.st.sort < b.st.sort ? -1 : 1;
+  return a.it.name.localeCompare(b.it.name);
+}
+function buildGroups(rows, mode, now) {
+  const map = new Map();
+  const add = (key, title, order, row) => {
+    if (!map.has(key)) map.set(key, { key, title, order, rows: [] });
+    map.get(key).rows.push(row);
+  };
+  rows.forEach(r => {
+    if (mode === 'tag') {
+      const tag = (r.it.tag || '').trim();
+      add('t:' + tag.toLowerCase(), tag || 'No tag', tag ? 0 : 1, r);
+    } else if (mode === 'interval') {
+      add('i:' + r.it.interval, INTERVAL_LABEL[r.it.interval], INTERVAL_ORDER.indexOf(r.it.interval), r);
+    } else {
+      const b = bucketOf(r.st, now);
+      add('b:' + b, BUCKETS[b], b, r);
+    }
+  });
+  const groups = [...map.values()];
+  groups.forEach(g => g.rows.sort(cmpRows));
+  groups.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  return groups;
+}
+// </logic>
+
+// ---------- display helpers ----------
+const $ = id => document.getElementById(id);
+const fmtTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function dayWord(ms, now) {
+  const d = dayDiff(ms, now);
+  if (d === 0) return 'today';
+  if (d === 1) return 'tomorrow';
+  if (d === -1) return 'yesterday';
+  const dt = new Date(ms);
+  const opts = { weekday: 'short', month: 'short', day: 'numeric' };
+  if (dt.getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
+  return dt.toLocaleDateString([], opts);
+}
+const at = (ms, now) => dayWord(ms, now) + ' at ' + fmtTime(ms);
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === 'class') n.className = attrs[k];
+    else if (k === 'text') n.textContent = attrs[k];
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+  }
+  kids.forEach(c => { if (c != null) n.append(c); });
+  return n;
+}
+
+// ---------- state ----------
+let items = [];
+let loaded = false;
+let lastSig = '';
+const confirming = new Set();
+const openedAt = Date.now();
+const notified = new Set();
+let audioCtx = null;
+const prefs = { group: 'due', showWaiting: false, notify: false };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('cadence.prefs') || '{}')); } catch (e) {}
+const savePrefs = () => { try { localStorage.setItem('cadence.prefs', JSON.stringify(prefs)); } catch (e) {} };
+
+// ---------- storage: the Cadence server keeps one shared list ----------
+const API = 'api/activities'; // relative, so it also works behind a path prefix
+let rev = -1;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => { t.hidden = true; }, 3500);
+}
+async function api(method, suffix, body) {
+  const r = await fetch(API + (suffix || ''), {
+    method, cache: 'no-store', credentials: 'same-origin',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) {
+    let msg = '';
+    try { msg = (await r.json()).error || ''; } catch (e) {}
+    throw Object.assign(new Error(msg || 'HTTP ' + r.status), { status: r.status });
+  }
+  return r.json();
+}
+async function pull() {
+  try {
+    const data = await api('GET');
+    $('notice').textContent = '';
+    if (data.rev !== rev || !loaded) { rev = data.rev; items = data.items; loaded = true; render(); }
+  } catch (e) {
+    $('notice').textContent = 'Cannot reach the server. What you see may be out of date, and changes will not save until it is back.';
+  }
+}
+// Shows the change at once, then saves it. Resolves true when the server accepted it.
+async function write(apply, request) {
+  apply(); render();
+  try { await request(); pull(); return true; }
+  catch (e) {
+    toast(e.status === 404 ? 'That activity no longer exists.' : 'That change could not be saved. Check the connection and try again.');
+    rev = -1; pull();
+    return false;
+  }
+}
+const store = {
+  put: it => write(() => { items = items.concat([it]); }, () => api('PUT', '/' + encodeURIComponent(it.id), it)),
+  patch: (id, fields) => write(() => { items = items.map(x => x.id === id ? Object.assign({}, x, fields) : x); }, () => api('PATCH', '/' + encodeURIComponent(id), fields)),
+  remove: id => write(() => { items = items.filter(x => x.id !== id); }, () => api('DELETE', '/' + encodeURIComponent(id)))
+};
+pull();
+setInterval(() => { if (!document.hidden) pull(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+
+// ---------- actions ----------
+const act = (it, st, action) => store.patch(it.id, {
+  handled: st.cur, handledAction: action,
+  prevHandled: it.handled == null ? null : it.handled, prevAction: it.handledAction || null
+});
+const undo = it => store.patch(it.id, {
+  handled: it.prevHandled == null ? null : it.prevHandled, handledAction: it.prevAction || null,
+  prevHandled: null, prevAction: null
+});
+
+// ---------- rendering ----------
+function rowFor(r, now) {
+  const { it, st } = r;
+  const due = st.state === 'due';
+  const meta = el('div', { class: 'meta' });
+  if (it.tag) meta.append(el('span', { class: 'chip', text: it.tag }));
+  meta.append(el('span', { class: 'chip', text: INTERVAL_LABEL[it.interval] }));
+  if (it.example) meta.append(el('span', { class: 'chip example', text: 'Example' }));
+  let when;
+  if (due) when = el('span', { class: 'when due', text: 'Due since ' + at(st.cur, now) });
+  else if (st.state === 'scheduled') when = el('span', { class: 'when', text: 'Starts ' + at(st.next, now) });
+  else if (st.state === 'ended') when = el('span', { class: 'when', text: 'Ended ' + dayWord(endOf(it), now) });
+  else when = el('span', { class: 'when', text: st.next === null ? 'Final occurrence handled' : 'Returns ' + at(st.next, now) });
+  if (st.state === 'done') meta.append(el('span', { class: 'status done', text: 'Done' }));
+  if (st.state === 'skipped') meta.append(el('span', { class: 'status skipped', text: 'Skipped' }));
+  if (st.state === 'scheduled') meta.append(el('span', { class: 'status scheduled', text: 'Not started' }));
+  if (st.state === 'ended') meta.append(el('span', { class: 'status ended', text: 'Ended' }));
+  meta.append(when);
+  if (it.end && st.state !== 'ended') meta.append(el('span', { class: 'when', text: 'Ends ' + dayWord(endOf(it), now) }));
+
+  const actions = el('div', { class: 'actions' });
+  if (due) {
+    actions.append(
+      el('button', { type: 'button', class: 'btn primary small', 'aria-label': 'Mark done: ' + it.name, onclick: () => act(it, st, 'done'), text: 'Done' }),
+      el('button', { type: 'button', class: 'btn small', 'aria-label': 'Skip until next time: ' + it.name, onclick: () => act(it, st, 'skipped'), text: 'Skip' })
+    );
+  } else if ((st.state === 'done' || st.state === 'skipped') && it.handled === st.cur) {
+    actions.append(el('button', { type: 'button', class: 'btn small', 'aria-label': 'Undo for ' + it.name, onclick: () => undo(it), text: 'Undo' }));
+  }
+  if (confirming.has(it.id)) {
+    actions.append(
+      el('button', { type: 'button', class: 'btn danger small', onclick: () => { confirming.delete(it.id); store.remove(it.id); }, text: 'Confirm delete' }),
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => { confirming.delete(it.id); render(); }, text: 'Cancel' })
+    );
+  } else {
+    actions.append(el('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Delete ' + it.name, onclick: () => { confirming.add(it.id); render(); }, text: 'Delete' }));
+  }
+  return el('li', { class: 'row' + (due ? '' : ' waiting') },
+    el('div', null, el('div', { class: 'name', text: it.name }), meta), actions);
+}
+
+function render() {
+  const now = Date.now();
+  const rows = items.map(it => ({ it, st: status(it, now) }));
+  const dueN = rows.filter(r => r.st.state === 'due').length;
+  const waitN = rows.length - dueN;
+  lastSig = rows.map(r => r.it.id + ':' + r.st.state + ':' + r.st.cur).join('|');
+
+  $('today').textContent = new Date(now).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  $('show-waiting').checked = prefs.showWaiting;
+  $('notify-on').checked = prefs.notify;
+  document.title = (prefs.notify && dueN ? '(' + dueN + ') ' : '') + 'Cadence Checklist';
+  $('show-waiting-label').textContent = 'Show waiting items' + (waitN ? ' (' + waitN + ')' : '');
+  document.querySelectorAll('[data-group]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === prefs.group)));
+
+  const sum = $('summary');
+  sum.replaceChildren();
+  if (loaded) {
+    const part = (n, label) => el('span', null, el('strong', { text: String(n) }), ' ' + label);
+    sum.append(part(dueN, 'due now'), part(waitN, 'waiting for their next time'));
+  }
+
+  const tags = [...new Set(items.map(i => (i.tag || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('tag-list').replaceChildren(...tags.map(t => el('option', { value: t })));
+
+  const list = $('list');
+  if (!loaded) { list.replaceChildren(el('div', { class: 'empty' }, el('p', { text: 'Loading your checklist…' }))); return; }
+  checkNotify(rows);
+  const visible = rows.filter(r => r.st.state === 'due' || prefs.showWaiting);
+  if (!visible.length) {
+    const none = !rows.length;
+    const box = el('div', { class: 'empty' }, el('p', { text: none
+      ? 'No activities yet. Add the first one and choose how often it repeats.'
+      : 'Nothing is due right now. ' + waitN + (waitN === 1 ? ' activity is' : ' activities are') + ' waiting for the next scheduled time.' }));
+    if (none) box.append(el('button', { type: 'button', class: 'btn primary', onclick: () => openPanel(true), text: 'Add activity' }));
+    else box.append(el('button', { type: 'button', class: 'btn', onclick: () => { prefs.showWaiting = true; savePrefs(); render(); }, text: 'Show waiting items' }));
+    list.replaceChildren(box);
+    return;
+  }
+  const groups = buildGroups(visible, prefs.group, now);
+  list.replaceChildren(...groups.map(g => {
+    const dueIn = g.rows.filter(r => r.st.state === 'due').length;
+    const head = el('div', { class: 'group-head' }, el('h2', { text: g.title }), el('span', { class: 'count', text: g.rows.length + (g.rows.length === 1 ? ' item' : ' items') }));
+    if (dueIn && g.title !== 'Due now') head.append(el('span', { class: 'due-pill', text: dueIn + ' due' }));
+    return el('section', null, head, el('ul', { class: 'rows' }, ...g.rows.map(r => rowFor(r, now))));
+  }));
+}
+
+// ---------- notifications ----------
+// Works while the page is open: a banner, a count in the tab title, a short chime, and a system
+// notification where the browser allows it (HTTPS or localhost only).
+function primeAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+function chime() {
+  try {
+    primeAudio();
+    const t = audioCtx.currentTime;
+    [880, 1175].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), s = t + i * 0.16;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(0.18, s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.35);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(s); o.stop(s + 0.4);
+    });
+  } catch (e) {}
+}
+const canSystem = () => 'Notification' in window && window.isSecureContext;
+function announce(fresh) {
+  const names = fresh.map(i => i.name);
+  const text = names.length === 1
+    ? names[0] + ' is due.'
+    : names.length + ' activities are due: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : '') + '.';
+  $('alert-text').textContent = text;
+  $('alert').hidden = false;
+  chime();
+  if (canSystem() && Notification.permission === 'granted') {
+    try { new Notification('Cadence Checklist', { body: text, tag: 'cadence-due' }); } catch (e) {}
+  }
+}
+// Every due occurrence is noted once. Ones already due when this page opened, or due at the moment
+// the activity was created, are noted silently so only activities that come due while you are here alert.
+function checkNotify(rows) {
+  const fresh = [];
+  rows.forEach(r => {
+    if (r.st.state !== 'due') return;
+    const key = r.it.id + ':' + r.st.cur;
+    if (notified.has(key)) return;
+    notified.add(key);
+    if (r.it.created && r.st.cur <= r.it.created) return;
+    if (r.st.cur >= openedAt) fresh.push(r.it);
+  });
+  if (prefs.notify && fresh.length) announce(fresh);
+}
+function refreshNotifyHint() {
+  $('notify-row').hidden = !prefs.notify;
+  if (!prefs.notify) return;
+  let msg = 'You will see a banner, a count in the tab title and a short chime when something comes due. This only works while the page is open.';
+  if (!canSystem()) msg += ' System notifications need this page to be served over HTTPS.';
+  else if (Notification.permission === 'granted') msg += ' System notifications are on.';
+  else if (Notification.permission === 'denied') msg += ' System notifications are blocked in this browser.';
+  $('notify-hint').textContent = msg;
+}
+$('notify-on').addEventListener('change', e => {
+  prefs.notify = e.target.checked; savePrefs();
+  if (prefs.notify) {
+    chime();
+    if (canSystem() && Notification.permission === 'default') {
+      try { Promise.resolve(Notification.requestPermission()).then(refreshNotifyHint); } catch (err) {}
+    }
+  }
+  refreshNotifyHint(); render();
+});
+$('alert-dismiss').addEventListener('click', () => { $('alert').hidden = true; });
+refreshNotifyHint();
+
+// ---------- toolbar and form ----------
+document.querySelectorAll('[data-group]').forEach(b => b.addEventListener('click', () => { prefs.group = b.dataset.group; savePrefs(); render(); }));
+$('show-waiting').addEventListener('change', e => { prefs.showWaiting = e.target.checked; savePrefs(); render(); });
+
+const pad = n => String(n).padStart(2, '0');
+function defaultStart() {
+  const d = new Date(); d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function openPanel(open) {
+  $('add-panel').hidden = !open;
+  $('add-toggle').setAttribute('aria-expanded', String(open));
+  if (open) { if (!$('f-start').value) $('f-start').value = defaultStart(); $('f-name').focus(); }
+}
+$('add-toggle').addEventListener('click', () => openPanel($('add-panel').hidden));
+$('add-cancel').addEventListener('click', () => { $('form-error').textContent = ''; openPanel(false); });
+
+$('add-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('form-error');
+  const name = $('f-name').value.trim();
+  const startVal = $('f-start').value;
+  const endVal = $('f-end').value;
+  const start = startVal ? new Date(startVal).getTime() : NaN;
+  if (!name) { err.textContent = 'Enter the activity name.'; $('f-name').focus(); return; }
+  if (isNaN(start)) { err.textContent = 'Choose a start date and time.'; $('f-start').focus(); return; }
+  if (endVal && endOf({ end: endVal }) < start) { err.textContent = 'The end date must be on or after the start date.'; $('f-end').focus(); return; }
+  err.textContent = '';
+  const it = {
+    id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name, tag: $('f-tag').value.trim(), interval: $('f-interval').value,
+    start, end: endVal || null,
+    handled: null, handledAction: null, prevHandled: null, prevAction: null, created: Date.now()
+  };
+  if (!(await store.put(it))) return;
+  $('f-name').value = ''; $('f-end').value = ''; $('f-start').value = defaultStart();
+  toast('Added. It shows once its start time arrives.');
+  $('f-name').focus();
+});
+
+// Re-evaluate every 15 seconds so activities come due without a reload; redraw only when something changed.
+setInterval(() => {
+  if (!loaded) return;
+  const now = Date.now();
+  const sig = items.map(it => { const st = status(it, now); return it.id + ':' + st.state + ':' + st.cur; }).join('|');
+  if (sig !== lastSig) render();
+}, 15000);
+render();
+</script>
+</body>
+</html>
