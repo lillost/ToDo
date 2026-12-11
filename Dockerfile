@@ -2,15 +2,18 @@
 FROM node:26
 
 # Create app directory
-WORKDIR /usr/src/app
+#WORKDIR /usr/src/app
+WORKDIR /home/node/app
 
 # Install app dependencies
 # A wildcard is used to ensure both package.json AND package-lock.json are copied
 COPY package*.json ./
+USER node
 RUN npm install
 
 # Bundle app source
-COPY . .
+#COPY . .
+COPY --chown=node:node . .
 
 # Define port to expose application for the outside world.
 EXPOSE 8080
