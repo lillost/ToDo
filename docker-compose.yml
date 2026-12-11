@@ -1,0 +1,36 @@
+version: '1.0'
+services:
+  todo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nodejs
+    working_dir: /app
+    command: node server.js
+    container_name: ToDo
+    restart: unless-stopped
+    networks:
+      - app-network
+    ports:
+      - "8080:8080"
+    environment:
+      DATA_DIR: /app/data
+      #CADENCE_USER: team
+      #CADENCE_PASS: choose-a-long-passphrase
+    volumes:
+      - /opt/ToDo:/app
+  webserver:
+    image: nginx:latest
+    container_name: webserver
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - web-root:/var/www/html
+      - ./nginx-conf:/etc/nginx/conf.d
+      #- certbot-etc:/etc/letsencrypt
+      #- certbot-var:/var/lib/letsencrypt
+    depends_on:
+      - nodejs
+    networks:
+      - app-network
