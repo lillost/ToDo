@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: nodejs
+    image: node:26-lithium
     working_dir: /app
     command: node server.js
     container_name: ToDo
