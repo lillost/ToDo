@@ -1,6 +1,3 @@
-# ToDo
-vibe coded internal only app to help the ADHD forgetful brain
-
 # Cadence Checklist (internal server)
 
 A recurring checklist that every system on your network shares. Activities, and what is done,
@@ -67,6 +64,18 @@ docker run -d --name cadence --restart unless-stopped -p 8080:8080 \
   -v "$PWD":/app -w /app -e DATA_DIR=/app/data node:22-alpine node server.js
 ```
 
+## Task types
+
+Pick the type in the "Add activity" form.
+
+| Type | Use it for | How it behaves |
+| --- | --- | --- |
+| Scheduled | A set date and time that repeats hourly, daily, weekly, monthly, quarterly or yearly | Comes due once per interval. Done or skipped, it stays hidden until the next one. Missed intervals never pile up. |
+| Daily, any time | Something to do 1, 2 or 3 times a day with no set time | Shows every day with a progress count such as 1 of 3. Each Done adds one. Reaching the count, or choosing Skip today, hides it until tomorrow. Progress starts over each day and missed days are not carried forward. Start and end dates are optional. |
+| One-time task | Something that just needs doing, with no start or end | Stays on the list until you mark it done. Undo brings it back. |
+
+Daily counts are added up by the server, so two people tapping Done at the same moment are both counted.
+
 ## Good to know
 
 - **Backups:** copy `data/activities.json`. To restore, stop the server, put the file back, start it.
@@ -80,5 +89,7 @@ docker run -d --name cadence --restart unless-stopped -p 8080:8080 \
   same one. If two systems use different zones, "done" on one may not register on the other.
 - **Fonts:** the page asks Google Fonts for its typefaces and falls back to system fonts when the
   network cannot reach them, so it also works on a network with no internet access.
+- **Due alerts:** only scheduled activities send them. Daily and one-time tasks have no set time, so they appear on the list without an alert.
+- **Upgrading:** replace `server.js` and `public/index.html`. Your existing `data/activities.json` keeps working as it is.
 - **Syncing:** open pages refresh every 10 seconds and whenever you return to the tab.
 - **Health check:** `GET /healthz` answers `ok` and needs no password.
