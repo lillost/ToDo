@@ -18,7 +18,11 @@ services:
       #CADENCE_USER: team
       #CADENCE_PASS: choose-a-long-passphrase
     volumes:
-      - /opt/ToDo:/app
+      - dockerdata:/app
+     backup:
+      image: backup-service
+      volumes:
+        - dockerdata:/var/lib/backup/data
   webserver:
     image: nginx:latest
     container_name: webserver
@@ -34,3 +38,5 @@ services:
       - nodejs
     networks:
       - app-network
+volumes:
+  dockerdata:
