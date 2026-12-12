@@ -1,6 +1,8 @@
 # Define Node.js version
 FROM node:26
 
+RUN mkdir -p /home/node/app/node_modules && chown -R node:node /home/node/app
+
 # Create app directory
 #WORKDIR /usr/src/app
 WORKDIR /home/node/app
