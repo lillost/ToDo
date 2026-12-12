@@ -136,6 +136,11 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
 .notify-row[hidden], .alert[hidden] { display: none; }
 .notify-row .hint { margin: 0; max-width: 70ch; }
 .alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-weight: 500; }
+[hidden] { display: none !important; }
+.pips { display: inline-flex; align-items: center; gap: 4px; }
+.pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--accent); }
+.pip.on { background: var(--accent); }
+.chip.kind { border-color: var(--accent); color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .btn { transition: border-color 0.12s, filter 0.12s; } }
 </style>
 </head>
@@ -147,7 +152,7 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
       <h1>Cadence</h1>
       <p class="today" id="today"></p>
     </div>
-    <p class="lede">Each activity comes due once per interval. Mark it done or skip it and it stays out of sight until its next scheduled time. Missed intervals never pile up.</p>
+    <p class="lede">Activities come due on a schedule, a set number of times a day, or whenever you get to them. Mark one done or skip it and it stays out of sight until it is due again. Missed intervals never pile up.</p>
   </header>
 
   <div class="summary" id="summary" aria-live="polite"></div>
@@ -161,7 +166,7 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
         <button type="button" data-group="interval" aria-pressed="false">Interval</button>
       </div>
     </div>
-    <label class="toggle"><input type="checkbox" id="show-waiting"> <span id="show-waiting-label">Show waiting items</span></label>
+    <label class="toggle"><input type="checkbox" id="show-waiting"> <span id="show-waiting-label">Show done and waiting items</span></label>
     <label class="toggle"><input type="checkbox" id="notify-on"> <span>Notify me when due</span></label>
     <span class="spacer"></span>
     <button type="button" class="btn primary" id="add-toggle" aria-expanded="false" aria-controls="add-panel">Add activity</button>
@@ -175,23 +180,43 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
     <h2>New activity</h2>
     <form id="add-form" class="form-grid" novalidate>
       <div class="field full">
+        <label for="f-kind">Type</label>
+        <select id="f-kind" name="kind">
+          <option value="scheduled" selected>Scheduled: set date and time, repeats on an interval</option>
+          <option value="daily">Daily: 1 to 3 times a day, any time</option>
+          <option value="todo">One-time task: no dates, done when you finish it</option>
+        </select>
+      </div>
+      <div class="field full">
         <label for="f-name">Activity</label>
         <input id="f-name" name="name" type="text" maxlength="120" autocomplete="off" placeholder="Rotate the freezer stock">
       </div>
-      <div class="field">
+      <div class="field" data-kinds="scheduled">
         <label for="f-start">Date to start</label>
         <input id="f-start" name="start" type="datetime-local">
       </div>
-      <div class="field">
+      <div class="field" data-kinds="daily">
+        <label for="f-daystart">Date to start</label>
+        <input id="f-daystart" name="daystart" type="date">
+      </div>
+      <div class="field" data-kinds="daily">
+        <label for="f-perday">Times per day</label>
+        <select id="f-perday" name="perday">
+          <option value="1" selected>Once a day</option>
+          <option value="2">Twice a day</option>
+          <option value="3">3 times a day</option>
+        </select>
+      </div>
+      <div class="field" data-kinds="scheduled daily">
         <label for="f-end">Date to end (optional)</label>
         <input id="f-end" name="end" type="date">
       </div>
-      <div class="field">
+      <div class="field" data-kinds="scheduled daily todo">
         <label for="f-tag">Tag</label>
         <input id="f-tag" name="tag" type="text" maxlength="40" list="tag-list" autocomplete="off" placeholder="Home">
         <datalist id="tag-list"></datalist>
       </div>
-      <div class="field">
+      <div class="field" data-kinds="scheduled">
         <label for="f-interval">Interval</label>
         <select id="f-interval" name="interval">
           <option value="hourly">Hourly</option>
@@ -202,7 +227,7 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
           <option value="yearly">Yearly</option>
         </select>
       </div>
-      <p class="hint full field">The start time also sets the time of day each repeat comes due. Monthly and longer intervals keep the start day, shortened to the last day of shorter months.</p>
+      <p class="hint full field" id="kind-hint"></p>
       <div class="form-actions">
         <button type="submit" class="btn primary">Add to checklist</button>
         <button type="button" class="btn ghost" id="add-cancel">Cancel</button>
@@ -223,8 +248,8 @@ h1 { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; margin
 <script>
 // <logic>
 const STEP = { hourly: 1, daily: 1, weekly: 1, monthly: 1, quarterly: 3, yearly: 12 };
-const INTERVAL_ORDER = ['hourly', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
-const INTERVAL_LABEL = { hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+const INTERVAL_ORDER = ['hourly', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'once'];
+const INTERVAL_LABEL = { hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', once: 'One-time' };
 const HOUR = 3600000, DAY = 86400000;
 
 function addMonths(startMs, n) {
@@ -267,7 +292,7 @@ function endOf(it) {
 }
 // What an activity looks like at time `now`.
 // Only the latest scheduled time counts: earlier ones that went unhandled are dropped, not stacked.
-function status(it, now) {
+function statusScheduled(it, now) {
   const endMs = endOf(it);
   if (now > endMs) return { state: 'ended', cur: null, next: null, sort: Infinity };
   if (now < it.start) return { state: 'scheduled', cur: null, next: it.start, sort: it.start };
@@ -278,12 +303,61 @@ function status(it, now) {
   if (it.handled !== cur) return { state: 'due', cur, next, sort: cur };
   return { state: it.handledAction === 'skipped' ? 'skipped' : 'done', cur, next, sort: next === null ? Infinity : next };
 }
+function dayKey(ms) {
+  const d = new Date(ms);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function nextDayStart(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d.getTime(); }
+// Daily activity: 1 to 3 times a day, no set time. Only today's progress counts; yesterday's is dropped.
+function statusDaily(it, now) {
+  const endMs = endOf(it);
+  const perDay = it.perDay || 1;
+  const base = { rank: 1, noTime: true, perDay, count: 0 };
+  if (now > endMs) return Object.assign(base, { state: 'ended', cur: null, next: null, sort: Infinity });
+  if (now < it.start) return Object.assign(base, { state: 'scheduled', cur: null, next: it.start, sort: it.start });
+  const today = dayKey(now);
+  const count = it.day === today ? Math.min(it.count || 0, perDay) : 0;
+  const skipped = it.day === today && !!it.skipped;
+  let next = nextDayStart(now);
+  if (next > endMs) next = null;
+  const after = next === null ? Infinity : next;
+  const cur = startOfDay(now);
+  Object.assign(base, { cur, next, count });
+  if (skipped) return Object.assign(base, { state: 'skipped', sort: after });
+  if (count >= perDay) return Object.assign(base, { state: 'done', sort: after });
+  return Object.assign(base, { state: 'due', sort: cur });
+}
+// One-time task: no dates. Due until it is marked done.
+function statusTodo(it) {
+  if (it.handled != null) return { state: 'done', cur: it.handled, next: null, sort: Infinity, rank: 2, noTime: true };
+  return { state: 'due', cur: null, next: null, sort: it.created || 0, rank: 2, noTime: true };
+}
+function status(it, now) {
+  const kind = it.kind || 'scheduled';
+  const st = kind === 'daily' ? statusDaily(it, now) : kind === 'todo' ? statusTodo(it) : statusScheduled(it, now);
+  st.kind = kind;
+  if (st.rank === undefined) st.rank = 0;
+  return st;
+}
+// The fields that change when one daily activity is counted for `day`.
+// change: 'more' counts one more, 'less' takes one back (or lifts a skip), 'skip' skips the rest of the day.
+function dailyFields(it, day, change) {
+  const perDay = it.perDay || 1;
+  let count = it.day === day ? (it.count || 0) : 0;
+  let skipped = it.day === day && !!it.skipped;
+  if (change === 'skip') skipped = true;
+  else if (change === 'more') { count = Math.min(perDay, count + 1); skipped = false; }
+  else if (skipped) skipped = false;
+  else count = Math.max(0, count - 1);
+  return { day, count, skipped };
+}
 function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function dayDiff(ms, now) { return Math.round((startOfDay(ms) - startOfDay(now)) / DAY); }
-const BUCKETS = ['Due now', 'Later today', 'Tomorrow', 'Next 7 days', 'Within a month', 'Later', 'Ended'];
+const BUCKETS = ['Due now', 'Later today', 'Tomorrow', 'Next 7 days', 'Within a month', 'Later', 'Completed', 'Ended'];
 function bucketOf(st, now) {
   if (st.state === 'due') return 0;
-  if (st.state === 'ended' || st.sort === Infinity) return 6;
+  if (st.state === 'ended') return 7;
+  if (st.sort === Infinity) return 6;
   const d = dayDiff(st.sort, now);
   if (d <= 0) return 1;
   if (d === 1) return 2;
@@ -294,6 +368,7 @@ function bucketOf(st, now) {
 function cmpRows(a, b) {
   const ad = a.st.state === 'due' ? 0 : 1, bd = b.st.state === 'due' ? 0 : 1;
   if (ad !== bd) return ad - bd;
+  if (ad === 0 && a.st.rank !== b.st.rank) return a.st.rank - b.st.rank;
   if (a.st.sort !== b.st.sort) return a.st.sort < b.st.sort ? -1 : 1;
   return a.it.name.localeCompare(b.it.name);
 }
@@ -308,7 +383,8 @@ function buildGroups(rows, mode, now) {
       const tag = (r.it.tag || '').trim();
       add('t:' + tag.toLowerCase(), tag || 'No tag', tag ? 0 : 1, r);
     } else if (mode === 'interval') {
-      add('i:' + r.it.interval, INTERVAL_LABEL[r.it.interval], INTERVAL_ORDER.indexOf(r.it.interval), r);
+      const iv = r.st.kind === 'daily' ? 'daily' : r.st.kind === 'todo' ? 'once' : r.it.interval;
+      add('i:' + iv, INTERVAL_LABEL[iv], INTERVAL_ORDER.indexOf(iv), r);
     } else {
       const b = bucketOf(r.st, now);
       add('b:' + b, BUCKETS[b], b, r);
@@ -404,7 +480,13 @@ async function write(apply, request) {
 const store = {
   put: it => write(() => { items = items.concat([it]); }, () => api('PUT', '/' + encodeURIComponent(it.id), it)),
   patch: (id, fields) => write(() => { items = items.map(x => x.id === id ? Object.assign({}, x, fields) : x); }, () => api('PATCH', '/' + encodeURIComponent(id), fields)),
-  remove: id => write(() => { items = items.filter(x => x.id !== id); }, () => api('DELETE', '/' + encodeURIComponent(id)))
+  remove: id => write(() => { items = items.filter(x => x.id !== id); }, () => api('DELETE', '/' + encodeURIComponent(id))),
+  // The server applies the count itself, so two systems counting at the same moment both register.
+  daily: (it, change) => {
+    const day = dayKey(Date.now());
+    return write(() => { items = items.map(x => x.id === it.id ? Object.assign({}, x, dailyFields(x, day, change)) : x); },
+      () => api('PATCH', '/' + encodeURIComponent(it.id), { day, change }));
+  }
 };
 pull();
 setInterval(() => { if (!document.hidden) pull(); }, 10000);
@@ -421,33 +503,58 @@ const undo = it => store.patch(it.id, {
 });
 
 // ---------- rendering ----------
+function kindLabel(it) {
+  const kind = it.kind || 'scheduled';
+  if (kind === 'daily') return (it.perDay || 1) === 1 ? 'Daily, any time' : (it.perDay || 1) + ' times a day';
+  if (kind === 'todo') return 'One-time';
+  return INTERVAL_LABEL[it.interval];
+}
+function pips(st) {
+  const wrap = el('span', { class: 'pips', role: 'img', 'aria-label': st.count + ' of ' + st.perDay + ' done today' });
+  for (let i = 0; i < st.perDay; i++) wrap.append(el('span', { class: 'pip' + (i < st.count ? ' on' : ''), 'aria-hidden': 'true' }));
+  return wrap;
+}
 function rowFor(r, now) {
   const { it, st } = r;
+  const kind = st.kind;
   const due = st.state === 'due';
   const meta = el('div', { class: 'meta' });
   if (it.tag) meta.append(el('span', { class: 'chip', text: it.tag }));
-  meta.append(el('span', { class: 'chip', text: INTERVAL_LABEL[it.interval] }));
+  meta.append(el('span', { class: 'chip' + (kind === 'scheduled' ? '' : ' kind'), text: kindLabel(it) }));
   if (it.example) meta.append(el('span', { class: 'chip example', text: 'Example' }));
+  const clock = ms => kind === 'scheduled' ? at(ms, now) : dayWord(ms, now);
   let when;
-  if (due) when = el('span', { class: 'when due', text: 'Due since ' + at(st.cur, now) });
-  else if (st.state === 'scheduled') when = el('span', { class: 'when', text: 'Starts ' + at(st.next, now) });
+  if (kind === 'todo') when = el('span', { class: 'when', text: due ? 'No due date' : 'Completed ' + dayWord(st.cur, now) });
+  else if (due) when = el('span', { class: 'when due', text: kind === 'daily' ? 'Today, any time' : 'Due since ' + at(st.cur, now) });
+  else if (st.state === 'scheduled') when = el('span', { class: 'when', text: 'Starts ' + clock(st.next) });
   else if (st.state === 'ended') when = el('span', { class: 'when', text: 'Ended ' + dayWord(endOf(it), now) });
-  else when = el('span', { class: 'when', text: st.next === null ? 'Final occurrence handled' : 'Returns ' + at(st.next, now) });
+  else when = el('span', { class: 'when', text: st.next === null ? (kind === 'daily' ? 'Last day handled' : 'Final occurrence handled') : 'Returns ' + clock(st.next) });
   if (st.state === 'done') meta.append(el('span', { class: 'status done', text: 'Done' }));
-  if (st.state === 'skipped') meta.append(el('span', { class: 'status skipped', text: 'Skipped' }));
+  if (st.state === 'skipped') meta.append(el('span', { class: 'status skipped', text: kind === 'daily' ? 'Skipped today' : 'Skipped' }));
   if (st.state === 'scheduled') meta.append(el('span', { class: 'status scheduled', text: 'Not started' }));
   if (st.state === 'ended') meta.append(el('span', { class: 'status ended', text: 'Ended' }));
+  if (kind === 'daily' && st.perDay > 1 && st.state !== 'scheduled' && st.state !== 'ended') {
+    meta.append(pips(st), el('span', { class: 'when', text: st.count + ' of ' + st.perDay + ' today' }));
+  }
   meta.append(when);
   if (it.end && st.state !== 'ended') meta.append(el('span', { class: 'when', text: 'Ends ' + dayWord(endOf(it), now) }));
 
   const actions = el('div', { class: 'actions' });
-  if (due) {
-    actions.append(
-      el('button', { type: 'button', class: 'btn primary small', 'aria-label': 'Mark done: ' + it.name, onclick: () => act(it, st, 'done'), text: 'Done' }),
-      el('button', { type: 'button', class: 'btn small', 'aria-label': 'Skip until next time: ' + it.name, onclick: () => act(it, st, 'skipped'), text: 'Skip' })
-    );
+  const button = (label, aria, fn, cls) => el('button', { type: 'button', class: 'btn small' + (cls ? ' ' + cls : ''), 'aria-label': aria + ': ' + it.name, onclick: fn, text: label });
+  if (kind === 'daily') {
+    if (due) {
+      actions.append(button('Done', st.perDay > 1 ? 'Count one done' : 'Mark done', () => store.daily(it, 'more'), 'primary'), button('Skip today', 'Skip today', () => store.daily(it, 'skip')));
+      if (st.count > 0) actions.append(button('Undo last', 'Undo last', () => store.daily(it, 'less')));
+    } else if (st.state === 'done' || st.state === 'skipped') {
+      actions.append(button('Undo', 'Undo', () => store.daily(it, 'less')));
+    }
+  } else if (kind === 'todo') {
+    if (due) actions.append(button('Done', 'Mark done', () => store.patch(it.id, { handled: Date.now(), handledAction: 'done', prevHandled: null, prevAction: null }), 'primary'));
+    else actions.append(button('Undo', 'Undo', () => store.patch(it.id, { handled: null, handledAction: null, prevHandled: null, prevAction: null })));
+  } else if (due) {
+    actions.append(button('Done', 'Mark done', () => act(it, st, 'done'), 'primary'), button('Skip', 'Skip until next time', () => act(it, st, 'skipped')));
   } else if ((st.state === 'done' || st.state === 'skipped') && it.handled === st.cur) {
-    actions.append(el('button', { type: 'button', class: 'btn small', 'aria-label': 'Undo for ' + it.name, onclick: () => undo(it), text: 'Undo' }));
+    actions.append(button('Undo', 'Undo', () => undo(it)));
   }
   if (confirming.has(it.id)) {
     actions.append(
@@ -472,14 +579,14 @@ function render() {
   $('show-waiting').checked = prefs.showWaiting;
   $('notify-on').checked = prefs.notify;
   document.title = (prefs.notify && dueN ? '(' + dueN + ') ' : '') + 'Cadence Checklist';
-  $('show-waiting-label').textContent = 'Show waiting items' + (waitN ? ' (' + waitN + ')' : '');
+  $('show-waiting-label').textContent = 'Show done and waiting items' + (waitN ? ' (' + waitN + ')' : '');
   document.querySelectorAll('[data-group]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === prefs.group)));
 
   const sum = $('summary');
   sum.replaceChildren();
   if (loaded) {
     const part = (n, label) => el('span', null, el('strong', { text: String(n) }), ' ' + label);
-    sum.append(part(dueN, 'due now'), part(waitN, 'waiting for their next time'));
+    sum.append(part(dueN, 'due now'), part(waitN, 'done or waiting'));
   }
 
   const tags = [...new Set(items.map(i => (i.tag || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -493,9 +600,9 @@ function render() {
     const none = !rows.length;
     const box = el('div', { class: 'empty' }, el('p', { text: none
       ? 'No activities yet. Add the first one and choose how often it repeats.'
-      : 'Nothing is due right now. ' + waitN + (waitN === 1 ? ' activity is' : ' activities are') + ' waiting for the next scheduled time.' }));
+      : 'Nothing is due right now. ' + waitN + (waitN === 1 ? ' activity is' : ' activities are') + ' done or waiting for the next scheduled time.' }));
     if (none) box.append(el('button', { type: 'button', class: 'btn primary', onclick: () => openPanel(true), text: 'Add activity' }));
-    else box.append(el('button', { type: 'button', class: 'btn', onclick: () => { prefs.showWaiting = true; savePrefs(); render(); }, text: 'Show waiting items' }));
+    else box.append(el('button', { type: 'button', class: 'btn', onclick: () => { prefs.showWaiting = true; savePrefs(); render(); }, text: 'Show done and waiting items' }));
     list.replaceChildren(box);
     return;
   }
@@ -550,7 +657,7 @@ function announce(fresh) {
 function checkNotify(rows) {
   const fresh = [];
   rows.forEach(r => {
-    if (r.st.state !== 'due') return;
+    if (r.st.state !== 'due' || r.st.kind !== 'scheduled') return;
     const key = r.it.id + ':' + r.st.cur;
     if (notified.has(key)) return;
     notified.add(key);
@@ -590,34 +697,61 @@ function defaultStart() {
   const d = new Date(); d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
+const KIND_HINT = {
+  scheduled: 'The start time also sets the time of day each repeat comes due. Monthly and longer intervals keep the start day, shortened to the last day of shorter months.',
+  daily: 'Shows every day until you have done it the chosen number of times. Progress starts over each day, and missed days are not carried forward. It has no set time, so it does not send due alerts.',
+  todo: 'Stays on your list until you mark it done. It has no start or end date and does not send due alerts.'
+};
+function applyKind() {
+  const k = $('f-kind').value;
+  document.querySelectorAll('#add-form [data-kinds]').forEach(n => { n.hidden = !n.dataset.kinds.split(' ').includes(k); });
+  $('kind-hint').textContent = KIND_HINT[k];
+}
+$('f-kind').addEventListener('change', applyKind);
 function openPanel(open) {
   $('add-panel').hidden = !open;
   $('add-toggle').setAttribute('aria-expanded', String(open));
-  if (open) { if (!$('f-start').value) $('f-start').value = defaultStart(); $('f-name').focus(); }
+  if (open) {
+    if (!$('f-start').value) $('f-start').value = defaultStart();
+    if (!$('f-daystart').value) $('f-daystart').value = dayKey(Date.now());
+    $('f-name').focus();
+  }
 }
+applyKind();
 $('add-toggle').addEventListener('click', () => openPanel($('add-panel').hidden));
 $('add-cancel').addEventListener('click', () => { $('form-error').textContent = ''; openPanel(false); });
 
 $('add-form').addEventListener('submit', async e => {
   e.preventDefault();
   const err = $('form-error');
+  const kind = $('f-kind').value;
   const name = $('f-name').value.trim();
-  const startVal = $('f-start').value;
-  const endVal = $('f-end').value;
-  const start = startVal ? new Date(startVal).getTime() : NaN;
+  const endVal = kind === 'todo' ? '' : $('f-end').value;
   if (!name) { err.textContent = 'Enter the activity name.'; $('f-name').focus(); return; }
-  if (isNaN(start)) { err.textContent = 'Choose a start date and time.'; $('f-start').focus(); return; }
-  if (endVal && endOf({ end: endVal }) < start) { err.textContent = 'The end date must be on or after the start date.'; $('f-end').focus(); return; }
-  err.textContent = '';
   const it = {
     id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    name, tag: $('f-tag').value.trim(), interval: $('f-interval').value,
-    start, end: endVal || null,
+    name, tag: $('f-tag').value.trim(), kind, end: endVal || null,
     handled: null, handledAction: null, prevHandled: null, prevAction: null, created: Date.now()
   };
+  if (kind === 'scheduled') {
+    const startVal = $('f-start').value;
+    const start = startVal ? new Date(startVal).getTime() : NaN;
+    if (isNaN(start)) { err.textContent = 'Choose a start date and time.'; $('f-start').focus(); return; }
+    if (endVal && endOf({ end: endVal }) < start) { err.textContent = 'The end date must be on or after the start date.'; $('f-end').focus(); return; }
+    Object.assign(it, { interval: $('f-interval').value, start });
+  } else if (kind === 'daily') {
+    const p = ($('f-daystart').value || dayKey(Date.now())).split('-').map(Number);
+    const start = new Date(p[0], p[1] - 1, p[2]).getTime();
+    if (isNaN(start)) { err.textContent = 'Choose a start date.'; $('f-daystart').focus(); return; }
+    if (endVal && endOf({ end: endVal }) < start) { err.textContent = 'The end date must be on or after the start date.'; $('f-end').focus(); return; }
+    Object.assign(it, { interval: 'daily', start, perDay: Number($('f-perday').value), day: null, count: 0, skipped: false });
+  } else {
+    Object.assign(it, { interval: 'once', start: it.created });
+  }
+  err.textContent = '';
   if (!(await store.put(it))) return;
   $('f-name').value = ''; $('f-end').value = ''; $('f-start').value = defaultStart();
-  toast('Added. It shows once its start time arrives.');
+  toast(kind === 'scheduled' ? 'Added. It shows once its start time arrives.' : 'Added.');
   $('f-name').focus();
 });
 

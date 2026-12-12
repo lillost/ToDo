@@ -17,7 +17,9 @@ const USER = process.env.CADENCE_USER || '';
 const PASS = process.env.CADENCE_PASS || '';
 const MAX_BODY = 64 * 1024;
 const MAX_ITEMS = 5000;
-const INTERVALS = new Set(['hourly', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly']);
+const INTERVALS = new Set(['hourly', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'once']);
+const KINDS = new Set(['scheduled', 'daily', 'todo']);
+const CHANGES = new Set(['more', 'less', 'skip']);
 const ACTIONS = new Set(['done', 'skipped']);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -62,8 +64,25 @@ const FIELDS = {
   prevHandled: v => v === null || isNum(v),
   prevAction: v => v === null || ACTIONS.has(v),
   created: isNum,
-  example: v => typeof v === 'boolean'
+  example: v => typeof v === 'boolean',
+  kind: v => KINDS.has(v),
+  perDay: v => Number.isInteger(v) && v >= 1 && v <= 3,
+  count: v => Number.isInteger(v) && v >= 0 && v <= 3,
+  day: v => v === null || isDate(v),
+  skipped: v => typeof v === 'boolean',
+  change: v => CHANGES.has(v)
 };
+// Counts one daily activity for `day`. Keep in step with dailyFields() in public/index.html.
+function dailyFields(it, day, change) {
+  const perDay = it.perDay || 1;
+  let count = it.day === day ? (it.count || 0) : 0;
+  let skipped = it.day === day && !!it.skipped;
+  if (change === 'skip') skipped = true;
+  else if (change === 'more') { count = Math.min(perDay, count + 1); skipped = false; }
+  else if (skipped) skipped = false;
+  else count = Math.max(0, count - 1);
+  return { day, count, skipped };
+}
 // Keeps only known fields. Returns {value} or {error}.
 function clean(input, allowed, required) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Body must be a JSON object.' };
@@ -76,8 +95,8 @@ function clean(input, allowed, required) {
   for (const key of required) if (!(key in value)) return { error: 'Missing "' + key + '".' };
   return { value };
 }
-const ALL = Object.keys(FIELDS);
-const PATCHABLE = ['handled', 'handledAction', 'prevHandled', 'prevAction'];
+const ALL = Object.keys(FIELDS).filter(k => k !== 'change');
+const PATCHABLE = ['handled', 'handledAction', 'prevHandled', 'prevAction', 'day', 'change'];
 
 // ---------- http helpers ----------
 const SECURITY = {
@@ -153,10 +172,21 @@ const server = http.createServer(async (req, res) => {
       if (!ID_RE.test(id)) return json(res, 400, { error: 'Bad id.' });
 
       if (req.method === 'PUT') {
-        const r = clean(await readBody(req), ALL, ['name', 'interval', 'start']);
+        const r = clean(await readBody(req), ALL, ['name']);
         if (r.error) return json(res, 400, { error: r.error });
+        const v = r.value;
+        const kind = v.kind || 'scheduled';
+        if (kind === 'scheduled' && (!v.interval || v.interval === 'once' || !('start' in v))) return json(res, 400, { error: 'A scheduled activity needs an interval and a start.' });
+        if (kind === 'daily') {
+          if (!('perDay' in v) || !('start' in v)) return json(res, 400, { error: 'A daily activity needs "perDay" and a start.' });
+          v.interval = 'daily';
+        }
+        if (kind === 'todo') { v.interval = 'once'; if (!('start' in v)) v.start = v.created || Date.now(); }
         if (!state.items[id] && Object.keys(state.items).length >= MAX_ITEMS) return json(res, 409, { error: 'Activity limit reached.' });
-        state.items[id] = Object.assign({ tag: '', end: null, handled: null, handledAction: null, prevHandled: null, prevAction: null }, r.value, { id });
+        state.items[id] = Object.assign({
+          tag: '', end: null, handled: null, handledAction: null, prevHandled: null, prevAction: null,
+          kind: 'scheduled', perDay: 1, count: 0, day: null, skipped: false
+        }, v, { id });
         save();
         return json(res, 200, { rev: state.rev });
       }
@@ -164,7 +194,15 @@ const server = http.createServer(async (req, res) => {
         if (!state.items[id]) return json(res, 404, { error: 'That activity no longer exists.' });
         const r = clean(await readBody(req), PATCHABLE, []);
         if (r.error) return json(res, 400, { error: r.error });
-        Object.assign(state.items[id], r.value);
+        const item = state.items[id];
+        const v = r.value;
+        if ('change' in v) {
+          if (item.kind !== 'daily') return json(res, 400, { error: 'Only daily activities can be counted.' });
+          if (typeof v.day !== 'string') return json(res, 400, { error: 'Missing "day".' });
+          Object.assign(item, dailyFields(item, v.day, v.change));
+        }
+        delete v.change; delete v.day;
+        Object.assign(item, v);
         save();
         return json(res, 200, { rev: state.rev });
       }
